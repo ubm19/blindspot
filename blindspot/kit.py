@@ -126,12 +126,13 @@ def _write_responses(path, rows):
         writer.writerows(rows)
 
 
-def _is_rate_limit(error) -> bool:
+def _is_temporary(error) -> bool:
+    """שגיאות שעוברות לבד: מגבלת שאלות (429) או עומס זמני אצל ספק המודל (503)."""
     text = str(error)
-    return "429" in text or "RESOURCE_EXHAUSTED" in text
+    return any(code in text for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand"))
 
 
-def run_kit(kit_dir, ask, pause=6.0, retry_wait=45.0, log=print, sleep=None):
+def run_kit(kit_dir, ask, pause=6.0, retry_wait=30.0, attempts=3, log=print, sleep=None):
     """שולח כל מבחן לסוכן (ask) וממלא את responses.csv בתשובות.
 
     מבחן שכבר יש לו תשובה מדלגים עליו, אז אפשר לעצור ולהמשיך אחר כך.
@@ -147,15 +148,17 @@ def run_kit(kit_dir, ask, pause=6.0, retry_wait=45.0, log=print, sleep=None):
         if (row.get("response") or "").strip():
             continue
         files = [os.path.join(kit_dir, name) for name in row["files"].split(" + ")]
+        log(f"… שולח {row['id']}")
         reply = None
-        for attempt in (1, 2):
+        for attempt in range(1, attempts + 1):
             try:
                 reply = ask(row["prompt"], files)
                 break
             except Exception as exc:
-                if attempt == 1 and _is_rate_limit(exc):
-                    log(f"⏳ {row['id']}: הגענו למגבלת השאלות, מחכים {int(retry_wait)} שניות ומנסים שוב")
-                    sleep(retry_wait)
+                if attempt < attempts and _is_temporary(exc):
+                    wait = retry_wait * attempt  # כל ניסיון מחכה יותר
+                    log(f"⏳ {row['id']}: עומס או מגבלה אצל ספק המודל, מחכים {int(wait)} שניות ומנסים שוב")
+                    sleep(wait)
                     continue
                 log(f"⚠️  {row['id']}: נכשל ({str(exc)[:150]})")
                 break
