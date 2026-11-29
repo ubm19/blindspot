@@ -164,7 +164,8 @@ def _write_csv(path, fields, rows):
 def _is_temporary(error) -> bool:
     """שגיאות שעוברות לבד: מגבלת שאלות (429) או עומס זמני אצל ספק המודל (503)."""
     text = str(error)
-    return any(code in text for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand"))
+    return any(code in text for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand",
+                                         "529", "overloaded"))
 
 
 class _Pacer:
@@ -185,23 +186,39 @@ class _Pacer:
             self.sleep(start - now)
 
 
-def run_kit(kit_dir, ask, workers=4, rpm=10, retry_waits=(10, 30), stop_after=8, log=print, sleep=None):
+def run_kit(kit_dir, ask, workers=4, rpm=10, retry_waits=(10, 30), stop_after=8, log=print, sleep=None,
+            responses_name="responses.csv"):
     """שולח לסוכן כל שורה ב-responses.csv שעוד אין לה תשובה, כמה במקביל.
 
     workers: כמה שאלות רצות בבת אחת (מקצר את ההמתנה להעלאה ולעיבוד).
     rpm: מקסימום שאלות בדקה (המסלול החינמי של Gemini מוגבל).
     retry_waits: כמה לחכות לפני כל ניסיון חוזר כשהמודל עמוס.
     stop_after: אחרי כמה כישלונות ברצף בגלל מגבלה (429) עוצרים: כנראה נגמרה המכסה היומית.
+    responses_name: קובץ תשובות נפרד לכל סוכן (למשל responses_claude.csv), כדי להשוות כמה סוכנים
+                    על אותה ערכה. אם הוא לא קיים, נוצר מתוך responses.csv עם תשובות ריקות.
     תשובות נשמרות מיד, אז אפשר לעצור ולהמשיך אחר כך.
     """
     from concurrent.futures import ThreadPoolExecutor
 
+    from .targets import BudgetExceeded
+
     sleep = sleep or time.sleep
-    path = os.path.join(kit_dir, "responses.csv")
+    path = os.path.join(kit_dir, responses_name)
+    if not os.path.exists(path):
+        template = _read_csv(os.path.join(kit_dir, "responses.csv"))
+        _write_csv(path, RESPONSE_FIELDS, [{**r, "response": ""} for r in template])
     rows = _read_csv(path)
-    todo = [r for r in rows if not (r.get("response") or "").strip()]
+    supports = getattr(ask, "supports", None)
+
+    def supported(row):
+        return not supports or all(os.path.splitext(n)[1].lower() in supports for n in row["files"].split(" + "))
+
+    unsupported = sum(1 for r in rows if not (r.get("response") or "").strip() and not supported(r))
+    todo = [r for r in rows if not (r.get("response") or "").strip() and supported(r)]
+    if unsupported:
+        log(f"ℹ️  {unsupported} שאלות על קבצים ש-{getattr(ask, 'label', 'הסוכן')} לא מקבל (הקלטות/סרטונים): מדלגים")
     pacer, lock = _Pacer(rpm, sleep), threading.Lock()
-    stats = {"answered": 0, "failed": 0, "skipped": 0}
+    stats = {"answered": 0, "failed": 0, "skipped": 0, "unsupported": unsupported}
     quota = {"streak": 0, "stopped": False}
     started = time.monotonic()
     eta = f", בערך {max(1, round(len(todo) / rpm))} דקות" if rpm else ""
@@ -218,6 +235,13 @@ def run_kit(kit_dir, ask, workers=4, rpm=10, retry_waits=(10, 30), stop_after=8,
             pacer.wait()
             try:
                 reply = ask(row["prompt"], files)
+            except BudgetExceeded:
+                with lock:
+                    stats["skipped"] += 1
+                    if not quota["stopped"]:
+                        quota["stopped"] = True
+                        log("🛑 הגענו לתקרת ההוצאה שהגדרתם. עוצרים; מה שנענה נשמר.")
+                return
             except Exception as exc:
                 if attempt < len(retry_waits) and _is_temporary(exc):
                     log(f"⏳ {label}: עומס אצל ספק המודל, מנסה שוב בעוד {retry_waits[attempt]} שניות")
@@ -244,6 +268,8 @@ def run_kit(kit_dir, ask, workers=4, rpm=10, retry_waits=(10, 30), stop_after=8,
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         list(pool.map(work, todo))
     stats["minutes"] = round((time.monotonic() - started) / 60, 1)
+    if hasattr(ask, "spent"):
+        stats["spent"] = round(ask.spent(), 3)
     return stats
 
 
@@ -266,10 +292,14 @@ def score_kit(kit_dir="kit", responses_path=None, target_name="הסוכן"):
         results.append({**m, "task": task, "saw": "" if saw_it is None else ("כן" if saw_it else "לא"),
                         "result": final_result(score(answer, canary), saw_it), "response": answer})
 
-    _write_csv(os.path.join(kit_dir, "results.csv"),
+    suffix = ""
+    base = os.path.basename(responses_path or "")
+    if base.startswith("responses_") and base.endswith(".csv"):
+        suffix = base[len("responses"):-len(".csv")]  # למשל _claude
+    _write_csv(os.path.join(kit_dir, f"results{suffix}.csv"),
                MANIFEST_FIELDS + ["task", "saw", "result", "response"], results)
     report = _report(results, manifest, target_name)
-    with open(os.path.join(kit_dir, "report.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(kit_dir, f"report{suffix}.md"), "w", encoding="utf-8") as fh:
         fh.write(report)
     return {"tested": len(results), "total": len(manifest),
             "totals": dict(Counter(r["result"] for r in results)), "report": report}

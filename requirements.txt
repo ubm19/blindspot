@@ -4,3 +4,4 @@ pypdf>=4
 python-bidi>=0.4
 google-genai>=1.0
 gTTS>=2.5
+anthropic>=0.40
