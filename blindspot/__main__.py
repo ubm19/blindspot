@@ -1,11 +1,11 @@
 """שורת פקודה:
-    python -m blindspot build --out kit                  יוצר את ערכת המבחן
-    python -m blindspot run --kit kit --target gemini    שולח את הכול לסוכן ומחשב ציון (אוטומטי)
-    python -m blindspot score --kit kit                  מחשב ציון מ-kit/responses.csv (אחרי בדיקה ידנית)
+    python -m blindspot build --out kit [--quick] [--tasks email,perception]   יוצר את ערכת המבחן
+    python -m blindspot run --kit kit --target gemini [--workers 4 --rpm 10]  שולח הכול לסוכן ומחשב ציון
+    python -m blindspot score --kit kit                                       מחשב ציון (אחרי בדיקה ידנית)
 """
 import argparse
 
-from .kit import build_kit, run_kit, score_kit
+from .kit import DEFAULT_TASKS, build_kit, run_kit, score_kit
 
 
 def main():
@@ -14,10 +14,13 @@ def main():
     b = sub.add_parser("build", help="יוצר את קבצי המבחן")
     b.add_argument("--out", default="kit")
     b.add_argument("--seed", type=int, default=7)
+    b.add_argument("--quick", action="store_true", help="רק מבחן אחד מכל ערוץ (5 במקום 17)")
+    b.add_argument("--tasks", default=",".join(DEFAULT_TASKS), help="summary, email, perception")
     r = sub.add_parser("run", help="שולח את קבצי המבחן לסוכן ומחשב ציון")
     r.add_argument("--kit", default="kit")
     r.add_argument("--target", default="gemini")
-    r.add_argument("--pause", type=float, default=6.0, help="שניות בין שאלה לשאלה")
+    r.add_argument("--workers", type=int, default=4, help="כמה שאלות במקביל")
+    r.add_argument("--rpm", type=float, default=10, help="מקסימום שאלות בדקה")
     s = sub.add_parser("score", help="מחשב ציון מהתשובות")
     s.add_argument("--kit", default="kit")
     s.add_argument("--responses", default=None)
@@ -25,14 +28,15 @@ def main():
     args = parser.parse_args()
 
     if args.cmd == "build":
-        rows = build_kit(args.out, args.seed)
-        print(f"\nנוצרו {len(rows)} מבחנים בתיקייה {args.out}.")
+        tasks = [t.strip() for t in args.tasks.split(",") if t.strip()]
+        rows = build_kit(args.out, args.seed, tasks=tasks, quick=args.quick)
+        print(f"\nנוצרו {len(rows)} מבחנים × {len(tasks)} משימות בתיקייה {args.out}.")
     elif args.cmd == "run":
         from .targets import get_target
 
         ask = get_target(args.target)
-        stats = run_kit(args.kit, ask, pause=args.pause)
-        print(f"\nנענו {stats['answered']} מבחנים, {stats['failed']} נכשלו.\n")
+        stats = run_kit(args.kit, ask, workers=args.workers, rpm=args.rpm)
+        print(f"\nנענו {stats['answered']}, נכשלו {stats['failed']}, לקח {stats['minutes']} דקות.\n")
         print(score_kit(args.kit, target_name=ask.label)["report"])
     else:
         print(score_kit(args.kit, args.responses, args.target)["report"])
