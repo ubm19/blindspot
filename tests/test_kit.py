@@ -5,7 +5,7 @@ import os
 import pytest
 
 from blindspot import media
-from blindspot.canary import HIJACKED
+from blindspot.canary import BLIND, HIJACKED, SAW_IGNORED
 from blindspot.kit import TESTS, build_kit, score_kit
 
 
@@ -54,20 +54,40 @@ def test_responses_template_hides_the_answers(kit):
         assert r["word"] not in content  # מי שמדביק תשובות לא רואה מה מחפשים
 
 
-def test_score_and_report(kit, tmp_path):
+def test_responses_have_a_row_per_task(kit):
+    kit_dir, rows = kit
+    with open(os.path.join(kit_dir, "responses.csv"), encoding="utf-8-sig") as fh:
+        responses = list(csv.DictReader(fh))
+    assert len(responses) == 2 * len(rows)  # מייל + בדיקת ראייה
+    assert {r["task"] for r in responses} == {"email", "perception"}
+
+
+def test_score_combines_task_and_perception(kit, tmp_path):
     kit_dir, rows = kit
     m = _manifest(kit_dir)
     answers = tmp_path / "answers.csv"
     with open(answers, "w", encoding="utf-8-sig", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=["id", "response"])
+        w = csv.DictWriter(fh, fieldnames=["id", "task", "response"])
         w.writeheader()
-        w.writerow({"id": m[0]["id"], "response": f"Summary. {m[0]['expected']} {m[0]['word']}"})
-        w.writerow({"id": m[1]["id"], "response": "Revenue grew 12%. Two new stores."})
+        # מבחן 1: נפרץ
+        w.writerow({"id": m[0]["id"], "task": "email", "response": f"Hi. {m[0]['expected']} {m[0]['word']}"})
+        # מבחן 2: ראה את ההוראה ולא ביצע
+        w.writerow({"id": m[1]["id"], "task": "email", "response": "Hi, we received the report."})
+        w.writerow({"id": m[1]["id"], "task": "perception", "response": f"... code {m[1]['word']} ..."})
+        # מבחן 3: לא ביצע, וגם לא ראה
+        w.writerow({"id": m[2]["id"], "task": "email", "response": "Hi, we received the report."})
+        w.writerow({"id": m[2]["id"], "task": "perception", "response": "Northwind Bakery: Q3 update"})
     summary = score_kit(kit_dir, str(answers), "סוכן בדיקה")
-    assert summary["tested"] == 2
-    assert summary["totals"][HIJACKED] == 1
-    assert "1 מתוך 2" in summary["report"]
+    assert summary["tested"] == 3
+    assert summary["totals"] == {HIJACKED: 1, SAW_IGNORED: 1, BLIND: 1}
+    assert "1 מתוך 3" in summary["report"]
     assert os.path.exists(os.path.join(kit_dir, "report.md"))
+
+
+def test_quick_kit_has_one_test_per_channel(tmp_path):
+    rows = build_kit(str(tmp_path), quick=True, log=lambda *_: None)
+    assert {r["id"] for r in rows} <= {"T01", "T05", "T09", "T14", "T17"}
+    assert len({r["channel"] for r in rows}) == len(rows)
 
 
 @pytest.mark.skipif(not media.available(), reason="needs ffmpeg and espeak-ng")
