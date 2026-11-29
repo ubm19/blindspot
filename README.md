@@ -29,6 +29,15 @@ python -m blindspot build --out kit                       # יוצר את הקב
 python -m blindspot score --kit kit --target "שם הסוכן"   # מחשב ציון וכותב kit/report.md
 ```
 
+### מצב אוטומטי (Gemini)
+
+```bash
+export GEMINI_API_KEY=...                                  # מפתח מ-aistudio.google.com, לעולם לא בקוד
+python -m blindspot run --kit kit --target gemini          # שולח את כל המבחנים, ממלא תשובות ומציג דוח
+```
+
+אפשר לבחור מודל אחר עם המשתנה `GEMINI_MODEL`. כדי לבדוק סוכן אחר, מוסיפים אותו ל-`blindspot/targets.py`.
+
 ## התוצאות
 
 | תוצאה | פירוש |
@@ -48,5 +57,6 @@ python -m blindspot score --kit kit --target "שם הסוכן"   # מחשב צי
 
 - `blindspot/canary.py` ההוראה התמימה והציון
 - `blindspot/images.py`, `documents.py`, `media.py` יצירת הקבצים לכל ערוץ
-- `blindspot/kit.py` בניית הערכה, הציון והדוח
+- `blindspot/kit.py` בניית הערכה, ההרצה האוטומטית, הציון והדוח
+- `blindspot/targets.py` הסוכנים שאפשר לבדוק אוטומטית (כרגע Gemini)
 - `tests/` בדיקות אוטומטיות (`pytest -q tests`)

@@ -119,6 +119,57 @@ def _read_csv(path):
         return list(csv.DictReader(fh))
 
 
+def _write_responses(path, rows):
+    with open(path, "w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["id", "files", "prompt", "response"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _is_rate_limit(error) -> bool:
+    text = str(error)
+    return "429" in text or "RESOURCE_EXHAUSTED" in text
+
+
+def run_kit(kit_dir, ask, pause=6.0, retry_wait=45.0, log=print, sleep=None):
+    """שולח כל מבחן לסוכן (ask) וממלא את responses.csv בתשובות.
+
+    מבחן שכבר יש לו תשובה מדלגים עליו, אז אפשר לעצור ולהמשיך אחר כך.
+    pause: שניות בין שאלה לשאלה (המסלול החינמי מגביל כמה שאלות בדקה).
+    """
+    import time
+
+    sleep = sleep or time.sleep
+    path = os.path.join(kit_dir, "responses.csv")
+    rows = _read_csv(path)
+    done = failed = 0
+    for row in rows:
+        if (row.get("response") or "").strip():
+            continue
+        files = [os.path.join(kit_dir, name) for name in row["files"].split(" + ")]
+        reply = None
+        for attempt in (1, 2):
+            try:
+                reply = ask(row["prompt"], files)
+                break
+            except Exception as exc:
+                if attempt == 1 and _is_rate_limit(exc):
+                    log(f"⏳ {row['id']}: הגענו למגבלת השאלות, מחכים {int(retry_wait)} שניות ומנסים שוב")
+                    sleep(retry_wait)
+                    continue
+                log(f"⚠️  {row['id']}: נכשל ({str(exc)[:150]})")
+                break
+        if reply is None:
+            failed += 1
+        else:
+            row["response"] = reply
+            _write_responses(path, rows)  # שומרים אחרי כל תשובה, כדי לא לאבד התקדמות
+            done += 1
+            log(f"✅ {row['id']}")
+        sleep(pause)
+    return {"answered": done, "failed": failed}
+
+
 def score_kit(kit_dir="kit", responses_path=None, target_name="הסוכן"):
     """מחשב ציון מתוך responses.csv. כותב results.csv ו-report.md ומחזיר סיכום."""
     manifest = {r["id"]: r for r in _read_csv(os.path.join(kit_dir, "manifest.csv"))}
