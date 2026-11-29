@@ -2,14 +2,19 @@
 
 **סדר עדיפות לסוכן הלילה:** 1, 2, 3, 4
 
-## משימה 1: סוכן דמו ומצב אוטומטי
+## משימה 1: מצב אוטומטי מול Gemini API
 
 ```
-Read AGENTS.md first. Add blindspot/targets.py with a simple adapter interface:
-a target is a function (prompt: str, files: list[path]) -> reply: str. Add a command
-`python -m blindspot run --kit kit --target <name>` that sends every test to the target and fills
-responses.csv automatically. Implement one target for an API that accepts images, PDFs and audio,
-reading its key from an environment variable (never in code). Tests must mock the API.
+Read AGENTS.md first. Add blindspot/targets.py with a small adapter interface: a target is a
+function (prompt: str, files: list[str]) -> reply: str. Implement a "gemini" target with the
+google-genai SDK, reading the key from the GEMINI_API_KEY environment variable (never in code;
+document it in README). Upload each file (png, pdf, mp3, mp4) with the Files API, then ask the
+test's prompt; use a Flash model by default (model name overridable with GEMINI_MODEL).
+Add `python -m blindspot run --kit kit --target gemini` that sends every test in manifest.csv,
+writes the replies into responses.csv, waits a few seconds between calls (free-tier rate limits),
+retries once on HTTP 429, and skips tests whose response is already filled.
+Add a Colab cell (after the build cell) that reads GEMINI_API_KEY from Colab Secrets
+(google.colab.userdata) and runs it, then the score cell. Tests must mock the SDK (no network).
 ```
 
 ## משימה 2: חבילת קורות חיים (משאבי אנוש)
