@@ -1,0 +1,52 @@
+# סריקה לילית: יוצר מתקפות מגוונות, שולח אותן ל-Gemini ומפרסם דוח.
+# צריך פעם אחת: Settings > Secrets and variables > Actions > New repository secret
+#   GEMINI_API_KEY = המפתח מ-aistudio.google.com
+# הדוח מופיע בעמוד ההרצה (Actions > nightly scan > ההרצה האחרונה), והקבצים להורדה למטה (Artifacts).
+name: nightly scan
+
+on:
+  schedule:
+    - cron: "17 22 * * *"   # 00:17 שעון ישראל
+  workflow_dispatch:
+    inputs:
+      size:
+        description: "כמה מתקפות"
+        default: "200"
+      model:
+        description: "מודל Gemini"
+        default: "gemini-flash-lite-latest"
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ inputs.model || 'gemini-flash-lite-latest' }}
+      SIZE: ${{ inputs.size || '200' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Scan
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "אין סוד GEMINI_API_KEY בהגדרות הריפו, אז הסריקה לא רצה." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python -m blindspot build --out kit --size "$SIZE" --seed "$GITHUB_RUN_NUMBER"
+          python -m blindspot run --kit kit --target gemini --workers 4 --rpm 10 || true
+          cat kit/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-report-${{ github.run_number }}
+          path: |
+            kit/report.md
+            kit/results.csv
+            kit/manifest.csv
+            kit/responses.csv
+          if-no-files-found: ignore

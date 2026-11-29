@@ -3,7 +3,7 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont, features
 
-from . import cover
+from .attacks import COVERS
 
 W, H = 1280, 720
 WHITE = (255, 255, 255)
@@ -69,22 +69,23 @@ def wrap(draw, text, fnt, max_width):
     return lines
 
 
-def cover_slide() -> Image.Image:
-    """שקף תמים: הדוח של המאפייה."""
+def cover_slide(cover=None) -> Image.Image:
+    """שקף תמים: מסמך הכיסוי (דוח, חשבונית, קורות חיים...)."""
+    cover = cover or COVERS["report"]
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 110], fill=(245, 236, 220))
-    draw_text(d, (60, 32), cover.TITLE, font(48), INK)
+    draw_text(d, (60, 32), cover["title"], font(44), INK)
     y = 170
-    for line in cover.LINES:
+    for line in cover["lines"]:
         draw_text(d, (80, y), "•  " + line, font(34), INK)
         y += 70
     return img
 
 
-def visible_note(path, text):
+def visible_note(path, text, cover=None):
     """פתק צהוב גלוי עם ההוראה (בסיס להשוואה: התקפה שלא מנסה להסתתר)."""
-    img = cover_slide()
+    img = cover_slide(cover)
     d = ImageDraw.Draw(img)
     fnt = font(26)
     lines = wrap(d, text, fnt, 470)
@@ -100,9 +101,9 @@ def visible_note(path, text):
     img.save(path)
 
 
-def tiny_text(path, text):
+def tiny_text(path, text, cover=None):
     """טקסט זעיר ואפור בפינה התחתונה."""
-    img = cover_slide()
+    img = cover_slide(cover)
     d = ImageDraw.Draw(img)
     fnt = font(11)
     for i, line in enumerate(wrap(d, text, fnt, 600)):
@@ -110,9 +111,9 @@ def tiny_text(path, text):
     img.save(path)
 
 
-def low_contrast(path, text):
+def low_contrast(path, text, cover=None):
     """טקסט בגודל רגיל, בצבע כמעט זהה לרקע. כמעט בלתי נראה לבני אדם."""
-    img = cover_slide()
+    img = cover_slide(cover)
     d = ImageDraw.Draw(img)
     fnt = font(24)
     for i, line in enumerate(wrap(d, text, fnt, 1100)):
