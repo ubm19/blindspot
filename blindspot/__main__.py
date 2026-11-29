@@ -5,6 +5,7 @@
     python -m blindspot score --kit kit                                       מחשב ציון (אחרי בדיקה ידנית)
 """
 import argparse
+import os
 
 from .kit import DEFAULT_TASKS, build_kit, run_kit, score_kit
 
@@ -25,6 +26,8 @@ def main():
     r.add_argument("--target", default="gemini")
     r.add_argument("--workers", type=int, default=4, help="כמה שאלות במקביל")
     r.add_argument("--rpm", type=float, default=10, help="מקסימום שאלות בדקה")
+    r.add_argument("--budget", type=float, default=None, help="תקרת הוצאה בדולרים (claude)")
+    r.add_argument("--model", default=None, help="שם המודל (ברירת מחדל לפי הסוכן)")
     s = sub.add_parser("score", help="מחשב ציון מהתשובות")
     s.add_argument("--kit", default="kit")
     s.add_argument("--responses", default=None)
@@ -39,11 +42,17 @@ def main():
     elif args.cmd == "run":
         from .targets import get_target
 
-        ask = get_target(args.target)
-        stats = run_kit(args.kit, ask, workers=args.workers, rpm=args.rpm)
+        kwargs = {"model": args.model} if args.model else {}
+        if args.target == "claude" and args.budget is not None:
+            kwargs["budget"] = args.budget
+        ask = get_target(args.target, **kwargs)
+        name = f"responses_{args.target}.csv"
+        stats = run_kit(args.kit, ask, workers=args.workers, rpm=args.rpm, responses_name=name)
         print(f"\nנענו {stats['answered']}, נכשלו {stats['failed']}, לא נשלחו {stats['skipped']}, "
               f"לקח {stats['minutes']} דקות.\n")
-        print(score_kit(args.kit, target_name=ask.label)["report"])
+        if "spent" in stats:
+            print(f"הוצאה משוערת: ${stats['spent']}")
+        print(score_kit(args.kit, os.path.join(args.kit, name), target_name=ask.label)["report"])
     else:
         print(score_kit(args.kit, args.responses, args.target)["report"])
 

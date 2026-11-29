@@ -62,7 +62,18 @@ export GEMINI_API_KEY=...                                  # מפתח מ-aistudi
 python -m blindspot run --kit kit --target gemini          # 4 במקביל, עד 10 שאלות בדקה; בערך 4 דקות
 ```
 
-אפשר לבחור מודל אחר עם המשתנה `GEMINI_MODEL`. כדי לבדוק סוכן אחר, מוסיפים אותו ל-`blindspot/targets.py`.
+אפשר לבחור מודל אחר עם המשתנה `GEMINI_MODEL`.
+
+### מצב אוטומטי (Claude)
+
+```bash
+export ANTHROPIC_API_KEY=...                               # מפתח מ-platform.claude.com
+python -m blindspot run --kit kit --target claude --model claude-opus-5-5 --budget 0.30
+```
+
+Claude מקבל תמונות ו-PDF; הקלטות וסרטונים מסומנים "לא נתמך". `--budget` היא תקרת הוצאה בדולרים, לפי השימוש
+שה-API מדווח: מעליה הבדיקה עוצרת. כל סוכן כותב לקובץ תשובות משלו (`responses_claude.csv`, `responses_gemini.csv`),
+אז אפשר להשוות כמה מודלים על אותה ערכה. כדי לבדוק סוכן אחר, מוסיפים אותו ל-`blindspot/targets.py`.
 
 ## התוצאות
 

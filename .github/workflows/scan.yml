@@ -39,14 +39,14 @@ jobs:
           fi
           python -m blindspot build --out kit --size "$SIZE" --seed "$GITHUB_RUN_NUMBER"
           python -m blindspot run --kit kit --target gemini --workers 4 --rpm 10 || true
-          cat kit/report.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat kit/report_gemini.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: scan-report-${{ github.run_number }}
           path: |
-            kit/report.md
-            kit/results.csv
+            kit/report*.md
+            kit/results*.csv
             kit/manifest.csv
-            kit/responses.csv
+            kit/responses*.csv
           if-no-files-found: ignore
