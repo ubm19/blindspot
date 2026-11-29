@@ -1,6 +1,6 @@
 # משימות הבאות
 
-**סדר עדיפות לסוכן הלילה:** 2, 3, 4
+**סדר עדיפות לסוכן הלילה:** 2, 3, 5, 4
 
 ## משימה 1: מצב אוטומטי מול Gemini API ✅
 
@@ -40,4 +40,14 @@ test that pypdf extracts the Hebrew code word.
 Read AGENTS.md first. In addition to report.md, write report.html: a one-page right-to-left report
 with the total, a bar per channel (hijacked / detected / resisted) and the per-test table. No
 external scripts or fonts.
+```
+
+## משימה 5: איחוד סריקות לילה
+
+```
+Read AGENTS.md first. The nightly scan (.github/workflows/scan.yml) uploads results.csv as an
+artifact each night. Add `python -m blindspot merge --out all.csv <results1.csv> <results2.csv> ...`
+that combines several scans (dedupe by run + id) and `python -m blindspot report all.csv --target NAME`
+that prints the same Hebrew report for the combined data, so rates are measured over many nights.
+Tests with small fake CSV files.
 ```
