@@ -42,7 +42,7 @@ with the total, a bar per channel (hijacked / detected / resisted) and the per-t
 external scripts or fonts.
 ```
 
-## משימה 5: איחוד סריקות לילה
+## משימה 5: איחוד סריקות לילה ✅ (נעשה: `save` + `combine`, הדוח ב-scans/REPORT.md)
 
 ```
 Read AGENTS.md first. The nightly scan (.github/workflows/scan.yml) uploads results.csv as an

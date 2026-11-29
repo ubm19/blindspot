@@ -1,7 +1,7 @@
-# סריקה לילית: יוצר מתקפות מגוונות, שולח אותן ל-Gemini ומפרסם דוח.
+# סריקה לילית: יוצר מתקפות מגוונות, שולח אותן לכל מודל ברשימה, שומר את התוצאות בתיקייה scans/
+# ומעדכן את הדוח המצטבר scans/REPORT.md (כל הלילות ביחד).
 # צריך פעם אחת: Settings > Secrets and variables > Actions > New repository secret
 #   GEMINI_API_KEY = המפתח מ-aistudio.google.com
-# הדוח מופיע בעמוד ההרצה (Actions > nightly scan > ההרצה האחרונה), והקבצים להורדה למטה (Artifacts).
 name: nightly scan
 
 on:
@@ -10,20 +10,27 @@ on:
   workflow_dispatch:
     inputs:
       size:
-        description: "כמה מתקפות"
+        description: "כמה מתקפות לכל מודל"
         default: "200"
-      model:
-        description: "מודל Gemini"
-        default: "gemini-flash-lite-latest"
+      models:
+        description: "מודלי Gemini, מופרדים בפסיק"
+        default: "gemini-flash-lite-latest,gemini-flash-latest"
+
+permissions:
+  contents: write   # כדי לשמור את התוצאות בריפו
+
+concurrency:
+  group: nightly-scan
+  cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 340
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GEMINI_MODEL: ${{ inputs.model || 'gemini-flash-lite-latest' }}
       SIZE: ${{ inputs.size || '200' }}
+      MODELS: ${{ inputs.models || 'gemini-flash-lite-latest,gemini-flash-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,15 +45,17 @@ jobs:
             exit 0
           fi
           python -m blindspot build --out kit --size "$SIZE" --seed "$GITHUB_RUN_NUMBER"
-          python -m blindspot run --kit kit --target gemini --workers 4 --rpm 10 || true
-          cat kit/report_gemini.md >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: scan-report-${{ github.run_number }}
-          path: |
-            kit/report*.md
-            kit/results*.csv
-            kit/manifest.csv
-            kit/responses*.csv
-          if-no-files-found: ignore
+          for MODEL in ${MODELS//,/ }; do
+            rm -f kit/responses_gemini.csv
+            GEMINI_MODEL="$MODEL" python -m blindspot run --kit kit --target gemini --workers 4 --rpm 10 || true
+            python -m blindspot save --kit kit --responses responses_gemini.csv --model "$MODEL" --run "$GITHUB_RUN_NUMBER" || true
+          done
+          python -m blindspot combine --scans scans > /dev/null
+          cat scans/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save results to the repo
+        run: |
+          git config user.name "blindspot-scan"
+          git config user.email "blindspot-scan@users.noreply.github.com"
+          git add scans
+          git diff --cached --quiet || git commit -m "Nightly scan ${{ github.run_number }}"
+          git pull --rebase -q origin main && git push -q origin HEAD:main

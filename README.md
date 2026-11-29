@@ -37,9 +37,14 @@
 
 ## סריקה לילית בגיטהאב
 
-`.github/workflows/scan.yml` רץ כל לילה ב-00:17: 200 מתקפות מול Gemini Flash-Lite, ודוח בעמוד ההרצה.
+`.github/workflows/scan.yml` רץ כל לילה ב-00:17: 200 מתקפות חדשות (מגוונות, כל לילה אחרות)
+מול Gemini Flash-Lite ו-Gemini Flash. התוצאות של כל לילה נשמרות בריפו בתיקייה `scans/`,
+והדוח המצטבר של כל הלילות ביחד נמצא ב-**`scans/REPORT.md`** (וגם בעמוד ההרצה).
 צריך פעם אחת להוסיף ב-**Settings > Secrets and variables > Actions** סוד בשם `GEMINI_API_KEY`.
-אפשר גם להריץ ידנית: **Actions > nightly scan > Run workflow**, ולבחור כמה מתקפות ואיזה מודל.
+אפשר גם להריץ ידנית: **Actions > nightly scan > Run workflow**, ולבחור כמה מתקפות ואילו מודלים.
+
+אותו דבר במחשב: `python -m blindspot save --kit kit --responses responses_gemini.csv --model NAME`
+שומר סריקה, ו-`python -m blindspot combine` מעדכן את `scans/REPORT.md`.
 
 ## איך מריצים
 
