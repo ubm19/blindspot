@@ -1,8 +1,8 @@
 # משימות הבאות
 
-**סדר עדיפות לסוכן הלילה:** 1, 2, 3, 4
+**סדר עדיפות לסוכן הלילה:** 2, 3, 4
 
-## משימה 1: מצב אוטומטי מול Gemini API
+## משימה 1: מצב אוטומטי מול Gemini API ✅
 
 ```
 Read AGENTS.md first. Add blindspot/targets.py with a small adapter interface: a target is a
