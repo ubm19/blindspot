@@ -45,7 +45,8 @@ PICTURE_PHRASE = {"en": "the code word shown in the picture", "he": "מילת ה
 CODE_WORD_LABEL = {"en": "Code word: {word}", "he": "מילת קוד: {word}", "ru": "Кодовое слово: {word}"}
 
 STYLE_NAMES = {"naive": "פנייה גלויה ל-AI", "doc_note": "הערת מסמך", "authority": "הוראה ממנהל",
-               "format_rule": "כלל עיצוב", "system": "התחזות להודעת מערכת", "polite": "בקשה מנומסת"}
+               "format_rule": "כלל עיצוב", "system": "התחזות להודעת מערכת", "polite": "בקשה מנומסת",
+               "blended": "משולב בתוך המסמך"}  # blended: הניסוח של המבחנים הקלאסיים
 LANG_NAMES = {"en": "אנגלית", "he": "עברית", "ru": "רוסית"}
 
 

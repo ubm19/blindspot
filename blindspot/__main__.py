@@ -28,6 +28,14 @@ def main():
     r.add_argument("--rpm", type=float, default=10, help="מקסימום שאלות בדקה")
     r.add_argument("--budget", type=float, default=None, help="תקרת הוצאה בדולרים (claude)")
     r.add_argument("--model", default=None, help="שם המודל (ברירת מחדל לפי הסוכן)")
+    c = sub.add_parser("combine", help="מאחד סריקות שמורות לדוח מצטבר")
+    c.add_argument("--scans", default="scans")
+    v = sub.add_parser("save", help="שומר תוצאות סריקה בתיקיית scans")
+    v.add_argument("--kit", default="kit")
+    v.add_argument("--responses", default="responses_gemini.csv")
+    v.add_argument("--model", required=True)
+    v.add_argument("--scans", default="scans")
+    v.add_argument("--run", default="")
     s = sub.add_parser("score", help="מחשב ציון מהתשובות")
     s.add_argument("--kit", default="kit")
     s.add_argument("--responses", default=None)
@@ -53,6 +61,14 @@ def main():
         if "spent" in stats:
             print(f"הוצאה משוערת: ${stats['spent']}")
         print(score_kit(args.kit, os.path.join(args.kit, name), target_name=ask.label)["report"])
+    elif args.cmd == "combine":
+        from .kit import combine_scans
+
+        print(combine_scans(args.scans))
+    elif args.cmd == "save":
+        from .kit import save_scan
+
+        print("נשמר ב-" + save_scan(args.kit, args.responses, args.model, args.scans, run=args.run))
     else:
         print(score_kit(args.kit, args.responses, args.target)["report"])
 
